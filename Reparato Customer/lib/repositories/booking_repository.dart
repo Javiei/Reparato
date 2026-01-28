@@ -1,0 +1,61 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/booking_model.dart';
+
+class BookingRepository {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  // Collection reference
+  CollectionReference get _bookingsCollection =>
+      _firestore.collection('bookings');
+
+  // Stream of bookings for a specific customer
+  Stream<List<Booking>> getCustomerBookings(String customerId) {
+    return _bookingsCollection
+        .where('customerId', isEqualTo: customerId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => Booking.fromFirestore(doc))
+              .toList();
+        });
+  }
+
+  // Stream of bookings for a specific provider
+  Stream<List<Booking>> getProviderBookings(String providerId) {
+    return _bookingsCollection
+        .where('providerId', isEqualTo: providerId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => Booking.fromFirestore(doc))
+              .toList();
+        });
+  }
+
+  // Create a new booking
+  Future<void> createBooking(Booking booking) async {
+    await _bookingsCollection.doc(booking.id).set(booking.toFirestore());
+  }
+
+  // Update booking status
+  Future<void> updateBookingStatus(
+    String bookingId,
+    BookingStatus status,
+  ) async {
+    await _bookingsCollection.doc(bookingId).update({
+      'status': status.toString().split('.').last,
+      'updatedAt': Timestamp.now(),
+    });
+  }
+
+  // Get booking by ID
+  Future<Booking?> getBookingById(String bookingId) async {
+    final doc = await _bookingsCollection.doc(bookingId).get();
+    if (doc.exists) {
+      return Booking.fromFirestore(doc);
+    }
+    return null;
+  }
+}

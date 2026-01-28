@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "131503789372",
+    "project_id": "reparato-ea208",
+    "storage_bucket": "reparato-ea208.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:131503789372:android:61ddc0e16e3e3136f13a39",
+        "android_client_info": {
+          "package_name": "com.reparato.reparato"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "131503789372-3e6bp0fk2mba33ukg2f3e07ku7eudrr6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.reparato.reparato",
+            "certificate_hash": "c52f3c079846e8b179a891c676fb54e6f30c0a3b"
+          }
+        },
+        {
+          "client_id": "131503789372-fm83j8eiu823m5dicsnotns0o1s9ece5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAi2f8YYuKkz_0HJe-lkxW5swlRoVs2OWQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "131503789372-fm83j8eiu823m5dicsnotns0o1s9ece5.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "131503789372-a0mmemvg2l4q9ef91sekf714t1fgnt64.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.reparato.reparato"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
