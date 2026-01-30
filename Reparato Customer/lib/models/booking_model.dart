@@ -8,6 +8,7 @@ enum BookingStatus {
   completed,
   cancelled,
   rejected,
+  waitingConfirmation,
 }
 
 class Booking {
@@ -204,6 +205,8 @@ extension BookingStatusExtension on BookingStatus {
         return 'Cancelado';
       case BookingStatus.rejected:
         return 'Rechazado';
+      case BookingStatus.waitingConfirmation:
+        return 'Por Confirmar (Cliente)';
     }
   }
 
@@ -220,6 +223,8 @@ extension BookingStatusExtension on BookingStatus {
       case BookingStatus.cancelled:
       case BookingStatus.rejected:
         return 0xFFF44336; // Error red
+      case BookingStatus.waitingConfirmation:
+        return 0xFF9C27B0; // Purple for waiting
     }
   }
 }

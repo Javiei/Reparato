@@ -47,10 +47,16 @@ class BookingRepository {
     String bookingId,
     BookingStatus status,
   ) async {
-    await _bookingsCollection.doc(bookingId).update({
+    final Map<String, dynamic> updates = {
       'status': status.toString().split('.').last,
       'updatedAt': Timestamp.now(),
-    });
+    };
+
+    if (status == BookingStatus.completed) {
+      updates['completedAt'] = Timestamp.now();
+    }
+
+    await _bookingsCollection.doc(bookingId).update(updates);
   }
 
   // Get booking by ID
@@ -60,6 +66,10 @@ class BookingRepository {
       return Booking.fromFirestore(doc);
     }
     return null;
+  }
+
+  Future<void> deleteBooking(String bookingId) async {
+    await _bookingsCollection.doc(bookingId).delete();
   }
 
   Future<String?> uploadBeforePhoto(String bookingId, File file) async {

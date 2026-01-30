@@ -175,7 +175,7 @@ class JobRequestScreen extends ConsumerWidget {
             icon: Icons.calendar_today_rounded,
             label: 'FECHA Y HORA',
             value:
-                '${DateFormat('d MMM').format(booking.scheduledDate)} - ${booking.scheduledTime}',
+                '${DateFormat('d MMMM', 'es').format(booking.scheduledDate)} - ${booking.scheduledTime}',
           ),
         ),
         const SizedBox(width: 16),

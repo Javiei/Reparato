@@ -12,7 +12,7 @@ class ProfileScreen extends ConsumerWidget {
     final userAsync = ref.watch(currentUserProvider);
 
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 9, 9, 9),
+      backgroundColor: AppColors.primary,
       body: userAsync.when(
         data: (user) {
           if (user == null) {
@@ -26,7 +26,7 @@ class ProfileScreen extends ConsumerWidget {
           return CustomScrollView(
             slivers: [
               SliverAppBar(
-                backgroundColor: const Color.fromARGB(255, 9, 9, 9),
+                backgroundColor: AppColors.primary,
                 expandedHeight: 120,
                 floating: false,
                 pinned: true,

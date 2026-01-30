@@ -7,11 +7,11 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 9, 9, 9),
+      backgroundColor: AppColors.primary,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            backgroundColor: const Color.fromARGB(255, 9, 9, 9),
+            backgroundColor: AppColors.primary,
             expandedHeight: 120,
             floating: false,
             pinned: true,

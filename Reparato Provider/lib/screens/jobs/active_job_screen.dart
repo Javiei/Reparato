@@ -43,11 +43,16 @@ class ActiveJobScreen extends ConsumerWidget {
                 try {
                   await ref
                       .read(bookingRepositoryProvider)
-                      .updateBookingStatus(booking.id, BookingStatus.completed);
+                      .updateBookingStatus(
+                        booking.id,
+                        BookingStatus.waitingConfirmation,
+                      );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Trabajo finalizado con éxito'),
+                        content: Text(
+                          'Trabajo enviado para confirmación del cliente',
+                        ),
                       ),
                     );
                     context.go('/dashboard');
@@ -64,7 +69,7 @@ class ActiveJobScreen extends ConsumerWidget {
                 minimumSize: const Size(double.infinity, 56),
                 backgroundColor: AppColors.success,
               ),
-              child: const Text('Finalizar Trabajo'),
+              child: const Text('Completar Trabajo'),
             ),
             const SizedBox(height: 24),
           ],

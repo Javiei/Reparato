@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   // Primary Colors
-  static const Color primary = Color(0xFF007AFF); // Vibrant Blue
-  static const Color primaryDark = Color(0xFF0056B3);
-  static const Color primaryLight = Color(0xFFE5F1FF);
+  static const Color primary = Color(0xFF000000);
+  static const Color primaryDark = Color(0xFF000000);
+  static const Color primaryLight = Color(
+    0xFFF5F5F5,
+  ); // Light Gray for contrast
 
   // Status Colors
   static const Color success = Color(0xFF4CAF50);
@@ -24,7 +26,7 @@ class AppColors {
   static const Color textWhite = Colors.white;
 
   // Chart Colors
-  static const Color chartLine = Color(0xFF007AFF);
+  static const Color chartLine = Color(0xFF000000);
   static const Color chartGrid = Color(0xFFF1F3F4);
 
   // Shimmer Colors
@@ -34,6 +36,6 @@ class AppColors {
   // Custom for design
   static const Color availableToggle = Color(0xFF4CAF50);
   static const Color unavailableToggle = Color(0xFFBDBDBD);
-  static const Color earningsCardBlue = Color(0xFFE5F1FF);
+  static const Color earningsCardBlue = Color(0xFFF5F5F5);
   static const Color jobsCardGreen = Color(0xFFE8F5E9);
 }

@@ -76,16 +76,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           const SizedBox(height: 32),
           bookingsAsync.when(
             data: (bookings) {
-              final pending = bookings
+              final now = DateTime.now();
+              final today = DateTime(now.year, now.month, now.day);
+
+              // Filter out expired bookings (past date and still pending/accepted)
+              final validBookings = bookings.where((b) {
+                final isExpired =
+                    (b.status == BookingStatus.pending ||
+                        b.status == BookingStatus.accepted) &&
+                    b.scheduledDate.isBefore(today);
+                return !isExpired;
+              }).toList();
+
+              final pending = validBookings
                   .where((b) => b.status == BookingStatus.pending)
                   .toList();
-              final agenda = bookings
+              final agenda = validBookings
                   .where(
                     (b) =>
                         b.status != BookingStatus.pending &&
                         b.status != BookingStatus.completed &&
                         b.status != BookingStatus.cancelled &&
-                        b.status != BookingStatus.rejected,
+                        b.status != BookingStatus.rejected &&
+                        b.status != BookingStatus.waitingConfirmation,
                   )
                   .toList();
 
@@ -142,7 +155,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Widget _buildSliverAppBar(AppUser user) {
     return SliverAppBar(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.primary,
       expandedHeight: 140,
       floating: false,
       pinned: true,

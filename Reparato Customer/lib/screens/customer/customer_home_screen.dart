@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../providers/data_providers.dart';
 import '../../models/service_model.dart';
@@ -10,7 +11,7 @@ import '../../models/booking_model.dart';
 
 // import 'services/transport/vehicle_service_screen.dart';
 import '../shared/profile_screen.dart';
-import '../shared/notifications_screen.dart';
+import '../shared/chat_list_screen.dart';
 import '../shared/history_screen.dart';
 
 class CustomerHomeScreen extends ConsumerStatefulWidget {
@@ -36,7 +37,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
         children: [
           _HomeTab(onSeeAll: () => setState(() => _currentIndex = 1)),
           const HistoryScreen(),
-          const NotificationsScreen(),
+          const ChatListScreen(),
           const ProfileScreen(),
         ],
       ),
@@ -451,15 +452,17 @@ class _TopRatedSection extends ConsumerWidget {
                       ),
                       Text(
                         profile?.services.isNotEmpty == true
-                            ? profile!.services.first
-                                  .replaceAll('_', ' ')
-                                  .toUpperCase()
+                            ? profile!.services
+                                  .map(
+                                    (s) => s.replaceAll('_', ' ').toUpperCase(),
+                                  )
+                                  .join(', ')
                             : 'Professional',
                         style: GoogleFonts.inter(
                           color: Colors.grey,
                           fontSize: 10,
                         ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 8),
@@ -621,7 +624,17 @@ class _RecentBookingsSection extends ConsumerWidget {
 
     return bookingsAsync.when(
       data: (bookings) {
-        if (bookings.isEmpty) {
+        final now = DateTime.now();
+        // Filter out expired bookings
+        final validBookings = bookings.where((b) {
+          final isExpired =
+              (b.status == BookingStatus.pending ||
+                  b.status == BookingStatus.accepted) &&
+              b.scheduledDate.isBefore(DateTime(now.year, now.month, now.day));
+          return !isExpired;
+        }).toList();
+
+        if (validBookings.isEmpty) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
             child: Center(
@@ -634,7 +647,7 @@ class _RecentBookingsSection extends ConsumerWidget {
         }
 
         // Show only the 3 most recent
-        final recentBookings = bookings.take(3).toList();
+        final recentBookings = validBookings.take(3).toList();
 
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -645,10 +658,12 @@ class _RecentBookingsSection extends ConsumerWidget {
                 child: _BookingCard(
                   serviceName: booking.serviceName,
                   providerName: booking.providerName ?? 'Profesional',
-                  date:
-                      '${booking.scheduledDate.day}/${booking.scheduledDate.month}/${booking.scheduledDate.year}',
+                  date: DateFormat(
+                    'd MMMM yyyy',
+                    'es',
+                  ).format(booking.scheduledDate),
                   time: booking.scheduledTime,
-                  status: booking.status.toString().split('.').last,
+                  status: booking.status.displayName,
                   statusColor: _getStatusColor(booking.status),
                 ),
               );
@@ -674,6 +689,8 @@ class _RecentBookingsSection extends ConsumerWidget {
       case BookingStatus.cancelled:
       case BookingStatus.rejected:
         return AppColors.error;
+      case BookingStatus.waitingConfirmation:
+        return Colors.purple;
     }
   }
 }

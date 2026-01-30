@@ -31,4 +31,9 @@ class BookingRepository {
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
+
+  // Delete booking
+  Future<void> deleteBooking(String bookingId) async {
+    await _bookingsCollection.doc(bookingId).delete();
+  }
 }

@@ -18,11 +18,80 @@ class ProviderHistoryScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(
           'Historial de Trabajos',
-          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.black,
         elevation: 0,
         centerTitle: true,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_sweep_outlined, color: Colors.white),
+            onPressed: () async {
+              final bookings = ref.read(providerBookingsProvider).value;
+              if (bookings == null) return;
+
+              final now = DateTime.now();
+              final today = DateTime(now.year, now.month, now.day);
+              final expired = bookings.where(
+                (b) =>
+                    (b.status == BookingStatus.pending ||
+                        b.status == BookingStatus.accepted) &&
+                    b.scheduledDate.isBefore(today),
+              );
+
+              if (expired.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('No hay pedidos antiguos para limpiar'),
+                  ),
+                );
+                return;
+              }
+
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Limpiar Pedidos'),
+                  content: Text(
+                    '¿Deseas eliminar definitivamente ${expired.length} pedidos cuya fecha ya pasó?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Cancelar'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text(
+                        'Eliminar',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+
+              if (confirmed == true) {
+                final repo = ref.read(bookingRepositoryProvider);
+                for (final b in expired) {
+                  await repo.deleteBooking(b.id);
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Se eliminaron ${expired.length} pedidos'),
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: bookingsAsync.when(
         data: (bookings) {
@@ -84,7 +153,10 @@ class ProviderHistoryScreen extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          DateFormat('dd MMM, yyyy').format(job.scheduledDate),
+                          DateFormat(
+                            'dd MMMM, yyyy',
+                            'es',
+                          ).format(job.scheduledDate),
                           style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppColors.textSecondary,

@@ -29,6 +29,74 @@ class HistoryScreen extends ConsumerWidget {
               fontSize: 18,
             ),
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined, color: Colors.grey),
+              onPressed: () async {
+                final bookings = ref.read(customerBookingsProvider).value;
+                if (bookings == null) return;
+
+                final now = DateTime.now();
+                final expired = bookings.where(
+                  (b) =>
+                      (b.status == BookingStatus.pending ||
+                          b.status == BookingStatus.accepted) &&
+                      b.scheduledDate.isBefore(
+                        DateTime(now.year, now.month, now.day),
+                      ),
+                );
+
+                if (expired.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('No hay pedidos antiguos para limpiar'),
+                    ),
+                  );
+                  return;
+                }
+
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Limpiar Pedidos'),
+                    content: Text(
+                      '¿Deseas eliminar definitivamente ${expired.length} pedidos cuya fecha ya pasó?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancelar'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text(
+                          'Eliminar',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (confirmed == true) {
+                  final repo = ref.read(bookingRepositoryProvider);
+                  for (final b in expired) {
+                    await repo.deleteBooking(b.id);
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Se eliminaron ${expired.length} pedidos',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
           bottom: TabBar(
             labelColor: AppColors.primary,
             unselectedLabelColor: Colors.grey,
@@ -69,11 +137,22 @@ class _BookingsList extends ConsumerWidget {
 
     return bookingsAsync.when(
       data: (bookings) {
+        final now = DateTime.now();
         final filteredBookings = bookings.where((b) {
+          // Filter out expired pending/accepted bookings (more than 1 day old)
+          final isExpired =
+              isUpcoming &&
+              (b.status == BookingStatus.pending ||
+                  b.status == BookingStatus.accepted) &&
+              b.scheduledDate.isBefore(DateTime(now.year, now.month, now.day));
+
+          if (isExpired) return false;
+
           final isPendingOrAccepted =
               b.status == BookingStatus.pending ||
               b.status == BookingStatus.accepted ||
-              b.status == BookingStatus.inProgress;
+              b.status == BookingStatus.inProgress ||
+              b.status == BookingStatus.waitingConfirmation;
           return isUpcoming ? isPendingOrAccepted : !isPendingOrAccepted;
         }).toList();
 
@@ -111,13 +190,13 @@ class _BookingsList extends ConsumerWidget {
   }
 }
 
-class _ServiceCard extends StatelessWidget {
+class _ServiceCard extends ConsumerWidget {
   final Booking booking;
 
   const _ServiceCard({required this.booking});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bool isActionable =
         booking.status == BookingStatus.pending ||
         booking.status == BookingStatus.accepted ||
@@ -209,7 +288,7 @@ class _ServiceCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                DateFormat('d MMM yyyy').format(booking.scheduledDate),
+                DateFormat('d MMMM yyyy', 'es').format(booking.scheduledDate),
                 style: GoogleFonts.inter(color: Colors.grey[600], fontSize: 13),
               ),
               const SizedBox(width: 16),
@@ -220,7 +299,39 @@ class _ServiceCard extends StatelessWidget {
                 style: GoogleFonts.inter(color: Colors.grey[600], fontSize: 13),
               ),
               const Spacer(),
-              if (isActionable)
+              if (isActionable) ...[
+                if (booking.status == BookingStatus.waitingConfirmation)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () async {
+                        await ref
+                            .read(bookingRepositoryProvider)
+                            .updateBookingStatus(
+                              booking.id,
+                              BookingStatus.completed,
+                            );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.success,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Confirmar',
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 GestureDetector(
                   onTap: () => context.push('/chat', extra: booking),
                   child: Container(
@@ -252,6 +363,7 @@ class _ServiceCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ],

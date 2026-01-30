@@ -21,12 +21,13 @@ class MessagesListScreen extends ConsumerWidget {
           'Mensajes',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            color: Colors.white,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.black,
         elevation: 0,
         centerTitle: true,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: bookingsAsync.when(
         data: (bookings) {
