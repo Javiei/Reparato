@@ -33,13 +33,40 @@ class ProviderRepository {
     });
   }
 
-  // Update provider profile
+  // Update provider profile (entire map)
   Future<void> updateProviderProfile(
     String uid,
     Map<String, dynamic> profileData,
   ) async {
     await _usersCollection.doc(uid).update({
       'providerProfile': profileData,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Update bio only
+  Future<void> updateBio(String uid, String bio) async {
+    await _usersCollection.doc(uid).update({
+      'providerProfile.bio': bio,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Update gallery only
+  Future<void> updateGallery(String uid, List<String> gallery) async {
+    await _usersCollection.doc(uid).update({
+      'providerProfile.gallery': gallery,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Update service prices only
+  Future<void> updateServicePrices(
+    String uid,
+    Map<String, double> servicePrices,
+  ) async {
+    await _usersCollection.doc(uid).update({
+      'providerProfile.servicePrices': servicePrices,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

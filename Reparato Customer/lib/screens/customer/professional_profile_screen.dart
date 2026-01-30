@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:convert';
 import '../../models/user_model.dart';
 import '../../theme/app_colors.dart';
 
@@ -12,6 +13,17 @@ class ProfessionalProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = professional.providerProfile;
+
+    // Calculate experience from createdAt
+    final now = DateTime.now();
+    final difference = now.difference(professional.createdAt);
+    final yearsExp = (difference.inDays / 365).floor();
+    final monthsExp = (difference.inDays / 30).floor();
+
+    final expValue = yearsExp >= 1
+        ? yearsExp.toString()
+        : (monthsExp > 0 ? monthsExp.toString() : '0');
+    final expLabel = yearsExp >= 1 ? 'AÑOS EXP.' : 'MESES EXP.';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -115,7 +127,7 @@ class ProfessionalProfileScreen extends StatelessWidget {
                         'TRABAJOS',
                       ),
                       _buildDivider(),
-                      _buildStatItem('12', 'AÑOS EXP.'),
+                      _buildStatItem(expValue, expLabel),
                     ],
                   ),
                 ),
@@ -127,7 +139,7 @@ class ProfessionalProfileScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
                     profile?.bio ??
-                        'Profesional dedicado con más de 12 años de experiencia en servicios de mantenimiento integral. Me especializo en instalaciones complejas y limpiezas de primera calidad.',
+                        'Este profesional aún no ha configurado su biografía pública.',
                     style: GoogleFonts.inter(
                       color: Colors.grey[600],
                       height: 1.6,
@@ -157,28 +169,53 @@ class ProfessionalProfileScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                SizedBox(
-                  height: 120,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: 4,
-                    itemBuilder: (context, index) => Container(
-                      width: 120,
-                      margin: const EdgeInsets.only(right: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        color: Colors.grey[100],
-                        image: const DecorationImage(
-                          image: NetworkImage(
-                            'https://via.placeholder.com/150',
+                if (profile != null && profile.gallery.isNotEmpty)
+                  SizedBox(
+                    height: 120,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      itemCount: profile.gallery.length,
+                      itemBuilder: (context, index) {
+                        final imageStr = profile.gallery[index];
+                        final bool isBase64 = !imageStr.startsWith('http');
+
+                        return InkWell(
+                          onTap: () => _showEnlargedImage(context, imageStr),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            width: 120,
+                            margin: const EdgeInsets.only(right: 12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              color: Colors.grey[100],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: isBase64
+                                  ? Image.memory(
+                                      base64Decode(imageStr),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Image.network(imageStr, fit: BoxFit.cover),
+                            ),
                           ),
-                          fit: BoxFit.cover,
-                        ),
+                        );
+                      },
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      'No hay fotos de trabajos disponibles.',
+                      style: GoogleFonts.inter(
+                        color: Colors.grey[400],
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 32),
 
                 // Reviews Section
@@ -273,6 +310,44 @@ class ProfessionalProfileScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showEnlargedImage(BuildContext context, String imageStr) {
+    final bool isBase64 = !imageStr.startsWith('http');
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(10),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: InteractiveViewer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: isBase64
+                      ? Image.memory(
+                          base64Decode(imageStr),
+                          fit: BoxFit.contain,
+                        )
+                      : Image.network(imageStr, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

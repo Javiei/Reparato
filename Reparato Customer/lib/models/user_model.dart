@@ -98,6 +98,7 @@ class AppUser {
 class ProviderProfile {
   final List<String> services;
   final Map<String, double> servicePrices; // Maps service type string to price
+  final List<String> gallery;
   final double rating;
   final int completedJobs;
   final bool isAvailable;
@@ -108,6 +109,7 @@ class ProviderProfile {
   ProviderProfile({
     required this.services,
     this.servicePrices = const {},
+    this.gallery = const [],
     this.rating = 0.0,
     this.completedJobs = 0,
     this.isAvailable = true,
@@ -131,6 +133,7 @@ class ProviderProfile {
     return ProviderProfile(
       services: List<String>.from(map['services'] ?? []),
       servicePrices: prices,
+      gallery: List<String>.from(map['gallery'] ?? []),
       rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
       completedJobs: (map['completedJobs'] is int)
           ? (map['completedJobs'] as int)
@@ -146,6 +149,7 @@ class ProviderProfile {
     return {
       'services': services,
       'servicePrices': servicePrices,
+      'gallery': gallery,
       'rating': rating,
       'completedJobs': completedJobs,
       'isAvailable': isAvailable,
@@ -158,6 +162,7 @@ class ProviderProfile {
   ProviderProfile copyWith({
     List<String>? services,
     Map<String, double>? servicePrices,
+    List<String>? gallery,
     double? rating,
     int? completedJobs,
     bool? isAvailable,
@@ -168,6 +173,7 @@ class ProviderProfile {
     return ProviderProfile(
       services: services ?? this.services,
       servicePrices: servicePrices ?? this.servicePrices,
+      gallery: gallery ?? this.gallery,
       rating: rating ?? this.rating,
       completedJobs: completedJobs ?? this.completedJobs,
       isAvailable: isAvailable ?? this.isAvailable,

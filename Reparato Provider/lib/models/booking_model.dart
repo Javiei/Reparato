@@ -31,6 +31,9 @@ class Booking {
   final double estimatedPrice;
   final double? finalPrice;
   final String? notes;
+  final String? customerDescription;
+  final bool chatStarted;
+  final String? beforePhotoUrl;
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? completedAt;
@@ -56,6 +59,9 @@ class Booking {
     required this.estimatedPrice,
     this.finalPrice,
     this.notes,
+    this.customerDescription,
+    this.chatStarted = false,
+    this.beforePhotoUrl,
     required this.createdAt,
     this.updatedAt,
     this.completedAt,
@@ -95,6 +101,9 @@ class Booking {
       estimatedPrice: (data['estimatedPrice'] ?? 0.0).toDouble(),
       finalPrice: data['finalPrice']?.toDouble(),
       notes: data['notes'],
+      customerDescription: data['customerDescription'],
+      chatStarted: data['chatStarted'] ?? false,
+      beforePhotoUrl: data['beforePhotoUrl'],
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: data['updatedAt'] != null
           ? (data['updatedAt'] as Timestamp).toDate()
@@ -126,6 +135,9 @@ class Booking {
       'estimatedPrice': estimatedPrice,
       'finalPrice': finalPrice,
       'notes': notes,
+      'customerDescription': customerDescription,
+      'chatStarted': chatStarted,
+      'beforePhotoUrl': beforePhotoUrl,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
       'completedAt': completedAt != null
@@ -143,6 +155,8 @@ class Booking {
     double? finalPrice,
     DateTime? updatedAt,
     DateTime? completedAt,
+    bool? chatStarted,
+    String? beforePhotoUrl,
   }) {
     return Booking(
       id: id,
@@ -165,6 +179,9 @@ class Booking {
       estimatedPrice: estimatedPrice,
       finalPrice: finalPrice ?? this.finalPrice,
       notes: notes,
+      customerDescription: customerDescription,
+      chatStarted: chatStarted ?? this.chatStarted,
+      beforePhotoUrl: beforePhotoUrl ?? this.beforePhotoUrl,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       completedAt: completedAt ?? this.completedAt,

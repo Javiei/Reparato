@@ -12,6 +12,8 @@ import '../screens/auth/signup_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/service_model.dart';
 import '../models/user_model.dart';
+import '../models/booking_model.dart';
+import '../screens/shared/chat_screen.dart';
 
 final AppRouter = GoRouter(
   initialLocation: '/',
@@ -86,5 +88,17 @@ final AppRouter = GoRouter(
     ),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (context, state) => const SignUpScreen()),
+    GoRoute(
+      path: '/chat',
+      builder: (context, state) {
+        final extra = state.extra;
+        if (extra is Booking) {
+          return ChatScreen(booking: extra);
+        }
+        return const Scaffold(
+          body: Center(child: Text('Datos del chat no encontrados')),
+        );
+      },
+    ),
   ],
 );

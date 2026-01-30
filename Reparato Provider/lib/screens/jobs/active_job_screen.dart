@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../models/booking_model.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_strings.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../providers/booking_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-class ActiveJobScreen extends StatelessWidget {
-  const ActiveJobScreen({super.key});
+class ActiveJobScreen extends ConsumerWidget {
+  final Booking booking;
+  const ActiveJobScreen({super.key, required this.booking});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -26,14 +32,38 @@ class ActiveJobScreen extends StatelessWidget {
           children: [
             _buildJobSummaryCard(),
             const SizedBox(height: 32),
-            _buildActionShortcuts(),
+            _buildActionShortcuts(context),
             const SizedBox(height: 32),
             _buildEvidenceSection(),
             const SizedBox(height: 32),
             _buildNotesSection(),
             const SizedBox(height: 40),
             ElevatedButton(
-              onPressed: () {},
+              onPressed: () async {
+                try {
+                  await ref
+                      .read(bookingRepositoryProvider)
+                      .updateBookingStatus(booking.id, BookingStatus.completed);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Trabajo finalizado con éxito'),
+                      ),
+                    );
+                    context.go('/dashboard');
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Error al finalizar: $e')),
+                    );
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 56),
+                backgroundColor: AppColors.success,
+              ),
               child: const Text('Finalizar Trabajo'),
             ),
             const SizedBox(height: 24),
@@ -91,7 +121,7 @@ class ActiveJobScreen extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'ID: #44920',
+                      'ID: #${booking.id.substring(0, 5)}',
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -101,7 +131,7 @@ class ActiveJobScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Reparación de Fregadero',
+                  booking.serviceName,
                   style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -117,7 +147,7 @@ class ActiveJobScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Cliente: Juan Pérez',
+                      'Cliente: ${booking.customerName}',
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         color: AppColors.textSecondary,
@@ -134,11 +164,15 @@ class ActiveJobScreen extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Av. Insurgentes Sur 123, CDMX',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+                    Expanded(
+                      child: Text(
+                        booking.address,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -151,35 +185,60 @@ class ActiveJobScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionShortcuts() {
+  Widget _buildActionShortcuts(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _buildActionIcon(Icons.call, AppStrings.call),
-        _buildActionIcon(Icons.chat_bubble_rounded, AppStrings.message),
-        _buildActionIcon(Icons.navigation_rounded, AppStrings.navigate),
+        _buildActionIcon(
+          Icons.call,
+          AppStrings.call,
+          onTap: () async {
+            if (booking.customerPhone != null) {
+              final Uri launchUri = Uri(
+                scheme: 'tel',
+                path: booking.customerPhone,
+              );
+              await launchUrl(launchUri);
+            }
+          },
+        ),
+        _buildActionIcon(
+          Icons.chat_bubble_rounded,
+          AppStrings.message,
+          onTap: () {
+            context.push('/chat', extra: booking);
+          },
+        ),
+        _buildActionIcon(
+          Icons.navigation_rounded,
+          AppStrings.navigate,
+          onTap: () {},
+        ),
       ],
     );
   }
 
-  Widget _buildActionIcon(IconData icon, String label) {
-    return Column(
-      children: [
-        Container(
-          height: 56,
-          width: 56,
-          decoration: const BoxDecoration(
-            color: AppColors.primaryLight,
-            shape: BoxShape.circle,
+  Widget _buildActionIcon(IconData icon, String label, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            height: 56,
+            width: 56,
+            decoration: const BoxDecoration(
+              color: AppColors.primaryLight,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: AppColors.primary),
           ),
-          child: Icon(icon, color: AppColors.primary),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          label,
-          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      ],
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 
@@ -194,7 +253,13 @@ class ActiveJobScreen extends StatelessWidget {
         const SizedBox(height: 16),
         Row(
           children: [
-            Expanded(child: _buildEvidenceCard('Foto Antes', isLoaded: true)),
+            Expanded(
+              child: _buildEvidenceCard(
+                'Foto Antes',
+                isLoaded: booking.beforePhotoUrl != null,
+                imageUrl: booking.beforePhotoUrl,
+              ),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: _buildEvidenceCard('Foto Después', isLoaded: false),
@@ -205,7 +270,11 @@ class ActiveJobScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildEvidenceCard(String label, {required bool isLoaded}) {
+  Widget _buildEvidenceCard(
+    String label, {
+    required bool isLoaded,
+    String? imageUrl,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -220,14 +289,15 @@ class ActiveJobScreen extends StatelessWidget {
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    'https://i.ytimg.com/vi/q1R-3T_ySDA/maxresdefault.jpg',
+                    imageUrl ??
+                        'https://i.ytimg.com/vi/q1R-3T_ySDA/maxresdefault.jpg',
                     fit: BoxFit.cover,
                   ),
                 )
               : const Center(
                   child: Icon(
                     Icons.add_a_photo_outlined,
-                    color: AppColors.textLight,
+                    color: AppColors.textSecondary,
                   ),
                 ),
         ),
@@ -248,7 +318,10 @@ class ActiveJobScreen extends StatelessWidget {
         if (!isLoaded)
           Text(
             'Pendiente de carga',
-            style: GoogleFonts.inter(fontSize: 10, color: AppColors.textLight),
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              color: AppColors.textSecondary,
+            ),
           ),
       ],
     );

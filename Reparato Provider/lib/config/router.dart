@@ -1,10 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../models/booking_model.dart';
 import '../widgets/common/auth_wrapper.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/jobs/job_request_screen.dart';
 import '../screens/jobs/active_job_screen.dart';
+import '../screens/jobs/chat_screen.dart';
 import '../screens/earnings/earnings_screen.dart';
 import '../screens/profile/provider_profile_screen.dart';
 import '../providers/auth_provider.dart';
@@ -44,11 +47,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/job-request',
-        builder: (context, state) => const JobRequestScreen(),
+        builder: (context, state) {
+          final booking = state.extra;
+          if (booking is Booking) {
+            return JobRequestScreen(booking: booking);
+          }
+          // Fallback or error screen
+          return const DashboardScreen();
+        },
       ),
       GoRoute(
         path: '/active-job',
-        builder: (context, state) => const ActiveJobScreen(),
+        builder: (context, state) {
+          final booking = state.extra;
+          if (booking is Booking) {
+            return ActiveJobScreen(booking: booking);
+          }
+          return const Scaffold(
+            body: Center(child: Text('Trabajo no encontrado')),
+          );
+        },
       ),
       GoRoute(
         path: '/earnings',
@@ -57,6 +75,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile',
         builder: (context, state) => const ProviderProfileScreen(),
+      ),
+      GoRoute(
+        path: '/chat',
+        builder: (context, state) {
+          final booking = state.extra;
+          if (booking is Booking) {
+            return ChatScreen(booking: booking);
+          }
+          return const Scaffold(
+            body: Center(child: Text('Chat no encontrado')),
+          );
+        },
       ),
     ],
   );

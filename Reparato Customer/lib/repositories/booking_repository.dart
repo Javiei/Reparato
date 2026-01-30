@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../models/booking_model.dart';
 
 class BookingRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   // Collection reference
   CollectionReference get _bookingsCollection =>
@@ -57,5 +60,16 @@ class BookingRepository {
       return Booking.fromFirestore(doc);
     }
     return null;
+  }
+
+  Future<String?> uploadBeforePhoto(String bookingId, File file) async {
+    try {
+      final ref = _storage.ref().child('bookings/$bookingId/before_photo.jpg');
+      await ref.putFile(file);
+      return await ref.getDownloadURL();
+    } catch (e) {
+      print('Error uploading before photo: $e');
+      return null;
+    }
   }
 }

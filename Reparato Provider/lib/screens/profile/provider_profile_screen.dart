@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_strings.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../models/user_model.dart';
+import 'package:reparato_provider/models/user_model.dart';
 import '../../models/service_model.dart';
 import '../../providers/auth_provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
 class ProviderProfileScreen extends ConsumerStatefulWidget {
   const ProviderProfileScreen({super.key});
@@ -177,13 +183,11 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
         );
         newPrices[typeString] = newPrice;
 
-        final updatedProfile = user.providerProfile!.copyWith(
-          servicePrices: newPrices,
-        );
+        // newPrices is used in updateServicePrices below
 
         await ref
             .read(providerRepositoryProvider)
-            .updateProviderProfile(user.uid, updatedProfile.toMap());
+            .updateServicePrices(user.uid, newPrices);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -194,6 +198,203 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error al actualizar precio: $e')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  void _editBio(AppUser user) async {
+    final controller = TextEditingController(
+      text: user.providerProfile?.bio ?? '',
+    );
+
+    final newBio = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Editar Descripción Pública'),
+          content: TextField(
+            controller: controller,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              hintText:
+                  'Cuéntale a tus clientes sobre tu experiencia y servicios...',
+              border: OutlineInputBorder(),
+            ),
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (newBio != null) {
+      setState(() => _isSaving = true);
+      try {
+        // newBio is used in updateBio below
+
+        await ref.read(providerRepositoryProvider).updateBio(user.uid, newBio);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Descripción actualizada correctamente'),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error al actualizar descripción: $e')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  void _uploadGalleryImage(AppUser user) async {
+    final picker = ImagePicker();
+    final XFile? image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
+
+    if (image != null) {
+      setState(() => _isSaving = true);
+      try {
+        final File file = File(image.path);
+        final Uint8List bytes = await file.readAsBytes();
+
+        // Convert to Base64
+        final String base64Image = base64Encode(bytes);
+
+        // Check size (Firestore limit is 1MB total per document)
+        // We really should compress or limit here, but for now we follow the Base64 request.
+        // If the string is too long, we might need a warning.
+        if (base64Image.length > 500000) {
+          // ~500KB limit per image for safety
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'La imagen es demasiado grande. Por favor elige una más pequeña.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+
+        final currentGallery = List<String>.from(
+          user.providerProfile?.gallery ?? <String>[],
+        );
+        final newGallery = <String>[...currentGallery, base64Image];
+
+        await ref
+            .read(providerRepositoryProvider)
+            .updateGallery(user.uid, newGallery);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Imagen añadida a la galería')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error al procesar imagen: $e')),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  void _deleteGalleryImage(AppUser user, String imageString) async {
+    setState(() => _isSaving = true);
+    try {
+      // For Base64, we only need to remove the string from the list in Firestore
+      final currentGallery = List<String>.from(
+        user.providerProfile?.gallery ?? <String>[],
+      );
+      currentGallery.remove(imageString);
+
+      // currentGallery is used in updateGallery below
+
+      await ref
+          .read(providerRepositoryProvider)
+          .updateGallery(user.uid, currentGallery);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Imagen eliminada de la galería')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error al eliminar imagen: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  void _editAvatar(AppUser user) async {
+    final picker = ImagePicker();
+    final XFile? image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 50,
+    );
+
+    if (image != null) {
+      setState(() => _isSaving = true);
+      try {
+        final storageRef = FirebaseStorage.instance.ref().child(
+          'users/${user.uid}/avatar.jpg',
+        );
+
+        final uploadTask = await storageRef.putFile(File(image.path));
+        final downloadUrl = await uploadTask.ref.getDownloadURL();
+
+        // Update photoUrl in main user document (not providerProfile)
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .update({
+              'photoUrl': downloadUrl,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Foto de perfil actualizada')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error al actualizar foto: $e')),
           );
         }
       } finally {
@@ -269,11 +470,13 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
             const SizedBox(height: 32),
             _buildStatsRow(),
             const SizedBox(height: 32),
+            _buildBioSection(user),
+            const SizedBox(height: 32),
             _buildServicesSection(user),
             const SizedBox(height: 32),
             _buildAvailabilitySection(),
             const SizedBox(height: 32),
-            _buildGallerySection(),
+            _buildGallerySection(user),
             const SizedBox(height: 40),
           ],
         ),
@@ -310,13 +513,16 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
             Positioned(
               bottom: 0,
               right: 0,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
+              child: InkWell(
+                onTap: () => _editAvatar(user),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.edit, size: 16, color: Colors.white),
                 ),
-                child: const Icon(Icons.edit, size: 16, color: Colors.white),
               ),
             ),
           ],
@@ -630,7 +836,60 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
     );
   }
 
-  Widget _buildGallerySection() {
+  Widget _buildBioSection(AppUser user) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Descripción Pública',
+                style: GoogleFonts.inter(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _editBio(user),
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: const Text('Editar'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFF1F3F4)),
+            ),
+            child: Text(
+              user.providerProfile?.bio ??
+                  'Escribe una breve descripción para que tus clientes te conozcan mejor.',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: user.providerProfile?.bio != null
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGallerySection(AppUser user) {
+    final gallery = List<String>.from(
+      user.providerProfile?.gallery ?? <String>[],
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Column(
@@ -646,10 +905,11 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              TextButton(onPressed: () {}, child: const Text('Ver todos')),
+              if (gallery.isNotEmpty)
+                TextButton(onPressed: () {}, child: const Text('Ver todos')),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -659,27 +919,81 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen> {
               mainAxisSpacing: 10,
               childAspectRatio: 1,
             ),
-            itemCount: 6,
+            itemCount: gallery.length + 1,
             itemBuilder: (context, index) {
               if (index == 0) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFF1F3F4)),
-                  ),
-                  child: const Icon(
-                    Icons.add_photo_alternate_rounded,
-                    color: AppColors.textLight,
+                return InkWell(
+                  onTap: () => _uploadGalleryImage(user),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.primary.withOpacity(0.3),
+                        style: BorderStyle.solid,
+                        width: 1,
+                      ),
+                    ),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_photo_alternate_rounded,
+                          color: AppColors.primary,
+                          size: 28,
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Añadir',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               }
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  'https://picsum.photos/seed/${index + 42}/200',
-                  fit: BoxFit.cover,
-                ),
+
+              final imageStr = gallery[index - 1];
+              final bool isBase64 = !imageStr.startsWith('http');
+
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: isBase64
+                          ? Image.memory(
+                              base64Decode(imageStr),
+                              fit: BoxFit.cover,
+                            )
+                          : Image.network(imageStr, fit: BoxFit.cover),
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: InkWell(
+                      onTap: () => _deleteGalleryImage(user, imageStr),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               );
             },
           ),

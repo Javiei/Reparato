@@ -28,17 +28,18 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     super.initState();
   }
 
-  final List<Widget> _screens = [
-    const _HomeTab(),
-    const HistoryScreen(),
-    const NotificationsScreen(),
-    const ProfileScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          _HomeTab(onSeeAll: () => setState(() => _currentIndex = 1)),
+          const HistoryScreen(),
+          const NotificationsScreen(),
+          const ProfileScreen(),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
@@ -76,7 +77,8 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
 }
 
 class _HomeTab extends StatelessWidget {
-  const _HomeTab();
+  final VoidCallback onSeeAll;
+  const _HomeTab({required this.onSeeAll});
 
   @override
   Widget build(BuildContext context) {
@@ -295,9 +297,7 @@ class _HomeTab extends StatelessWidget {
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           TextButton(
-                            onPressed: () {
-                              // TODO: Navigate to history
-                            },
+                            onPressed: onSeeAll,
                             child: const Text('See All'),
                           ),
                         ],

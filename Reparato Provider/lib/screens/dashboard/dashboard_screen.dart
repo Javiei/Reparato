@@ -8,6 +8,8 @@ import '../../models/user_model.dart';
 import '../../models/booking_model.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import '../jobs/messages_list_screen.dart';
+import '../jobs/history_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -37,25 +39,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
         return Scaffold(
           backgroundColor: Colors.white,
-          body: CustomScrollView(
-            slivers: [
-              _buildSliverAppBar(user),
-              SliverToBoxAdapter(
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(30),
-                      topRight: Radius.circular(30),
-                    ),
-                  ),
-                  child: _currentIndex == 0
-                      ? _buildDashboardHome(user)
-                      : _buildTabPlaceholder(_currentIndex),
-                ),
-              ),
-            ],
-          ),
+          body: _buildCurrentTab(user),
           bottomNavigationBar: _buildBottomNavBar(),
         );
       },
@@ -63,6 +47,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) => Scaffold(body: Center(child: Text('Error: $e'))),
     );
+  }
+
+  Widget _buildCurrentTab(AppUser user) {
+    switch (_currentIndex) {
+      case 0:
+        return _HomeTab(user: user, dashboard: this);
+      case 1:
+        return const MessagesListScreen();
+      case 2:
+        return const ProviderHistoryScreen();
+      default:
+        return _buildTabPlaceholder(_currentIndex);
+    }
   }
 
   Widget _buildDashboardHome(AppUser user) {
@@ -77,12 +74,41 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           const SizedBox(height: 24),
           _buildStatsSection(user),
           const SizedBox(height: 32),
-          _buildAgendaHeader(),
-          const SizedBox(height: 16),
           bookingsAsync.when(
-            data: (bookings) => _buildAgendaList(bookings),
+            data: (bookings) {
+              final pending = bookings
+                  .where((b) => b.status == BookingStatus.pending)
+                  .toList();
+              final agenda = bookings
+                  .where(
+                    (b) =>
+                        b.status != BookingStatus.pending &&
+                        b.status != BookingStatus.completed &&
+                        b.status != BookingStatus.cancelled &&
+                        b.status != BookingStatus.rejected,
+                  )
+                  .toList();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (pending.isNotEmpty) ...[
+                    _buildSectionHeader(
+                      'Solicitudes Recibidas',
+                      pending.length,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildRequestsList(pending),
+                    const SizedBox(height: 32),
+                  ],
+                  _buildAgendaHeader(),
+                  const SizedBox(height: 16),
+                  _buildAgendaList(agenda),
+                ],
+              );
+            },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error cargando agenda: $e')),
+            error: (e, _) => Center(child: Text('Error cargando datos: $e')),
           ),
         ],
       ),
@@ -163,7 +189,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 child: Image.asset(
                   'assets/images/LogoNegro.png',
                   height: 28,
-                  color: Colors.white,
                   colorBlendMode: BlendMode.srcIn,
                 ),
               ),
@@ -383,6 +408,136 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  Widget _buildSectionHeader(String title, int count) {
+    return Row(
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            count.toString(),
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRequestsList(List<Booking> requests) {
+    return SizedBox(
+      height: 160,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: requests.length,
+        itemBuilder: (context, index) {
+          final request = requests[index];
+          return GestureDetector(
+            onTap: () => context.push('/job-request', extra: request),
+            child: Container(
+              width: 280,
+              margin: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          request.serviceName.toUpperCase(),
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'RD\$ ${request.estimatedPrice.toStringAsFixed(0)}',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    request.customerName,
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on,
+                        color: Colors.white70,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          request.address,
+                          style: GoogleFonts.inter(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildAgendaHeader() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -446,94 +601,97 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       itemBuilder: (context, index) {
         final job = bookings[index];
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF1F3F4)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(12),
+        return GestureDetector(
+          onTap: () => context.push('/active-job', extra: job),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFF1F3F4)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.access_time_filled_rounded,
+                    color: AppColors.textSecondary,
+                    size: 20,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.access_time_filled_rounded,
-                  color: AppColors.textSecondary,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          job.customerName,
-                          style: GoogleFonts.inter(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                        Text(
-                          job.scheduledTime,
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      job.serviceName,
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on,
-                          size: 12,
-                          color: AppColors.textLight,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            job.address,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            job.customerName,
                             style: GoogleFonts.inter(
-                              fontSize: 10,
-                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
                             ),
                           ),
+                          Text(
+                            job.scheduledTime,
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        job.serviceName,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on,
+                            size: 12,
+                            color: AppColors.textLight,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              job.address,
+                              style: GoogleFonts.inter(
+                                fontSize: 10,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(
-                  Icons.navigation_rounded,
-                  color: AppColors.primary,
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(
+                    Icons.navigation_rounded,
+                    color: AppColors.primary,
+                  ),
+                  padding: EdgeInsets.zero,
                 ),
-                padding: EdgeInsets.zero,
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -588,6 +746,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HomeTab extends StatelessWidget {
+  final AppUser user;
+  final _DashboardScreenState dashboard;
+
+  const _HomeTab({required this.user, required this.dashboard});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        dashboard._buildSliverAppBar(user),
+        SliverToBoxAdapter(
+          child: Container(
+            decoration: const BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(30),
+                topRight: Radius.circular(30),
+              ),
+            ),
+            child: dashboard._buildDashboardHome(user),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -88,6 +88,13 @@ service cloud.firestore {
       allow update: if request.auth != null && 
         (resource.data.customerId == request.auth.uid || 
          resource.data.providerId == request.auth.uid);
+
+      // Messages subcollection
+      match /messages/{messageId} {
+        allow read, write: if request.auth != null &&
+          (get(/databases/$(database)/documents/bookings/$(bookingId)).data.customerId == request.auth.uid ||
+           get(/databases/$(database)/documents/bookings/$(bookingId)).data.providerId == request.auth.uid);
+      }
     }
     
     // Services collection

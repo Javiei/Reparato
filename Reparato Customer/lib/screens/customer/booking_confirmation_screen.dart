@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +9,10 @@ import '../../models/booking_model.dart';
 import '../../models/service_model.dart';
 import '../../providers/data_providers.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/app_strings.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:intl/intl.dart';
+import 'package:image_picker/image_picker.dart';
 
 class BookingConfirmationScreen extends ConsumerStatefulWidget {
   final AppUser professional;
@@ -23,15 +27,68 @@ class BookingConfirmationScreen extends ConsumerStatefulWidget {
 class _BookingConfirmationScreenState
     extends ConsumerState<BookingConfirmationScreen> {
   DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
-  String selectedTime = AppStrings.morning;
+  String selectedTime = 'Mañana';
+  LatLng selectedLocation = const LatLng(
+    18.4861,
+    -69.9312,
+  ); // Santo Domingo default
+  final TextEditingController _descriptionController = TextEditingController();
+  final MapController _mapController = MapController();
+  String _address = 'Cargando ubicación...';
+  File? _beforePhoto;
+  bool _isUploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateAddress(selectedLocation);
+  }
+
+  Future<void> _updateAddress(LatLng point) async {
+    // In a real app we would use reverse geocoding here
+    setState(() {
+      _address =
+          "Ubicación seleccionada (${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)})";
+    });
+  }
+
+  Future<void> _pickPhoto() async {
+    final picker = ImagePicker();
+    final image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
+    if (image != null) {
+      setState(() => _beforePhoto = File(image.path));
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    final picker = ImagePicker();
+    final image = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 70,
+    );
+    if (image != null) {
+      setState(() => _beforePhoto = File(image.path));
+    }
+  }
+
+  @override
+  void dispose() {
+    _descriptionController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final profile = widget.professional.providerProfile;
-    final serviceTypeKey = ServiceType.cleaning.toString().split('.').last;
-    final hourlyRate = profile?.servicePrices[serviceTypeKey] ?? 25.0;
-    const fees = 2.50;
-    final total = hourlyRate * 3 + fees; // Assuming 3 hours as in design
+    // Get first available service price or default
+    final hourlyRate = profile?.servicePrices.values.isNotEmpty == true
+        ? profile!.servicePrices.values.first
+        : 500.0;
+    const fees = 100.0;
+    final total = hourlyRate + fees;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -81,7 +138,7 @@ class _BookingConfirmationScreenState
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(
-                      Icons.cleaning_services,
+                      Icons.work_outline,
                       color: Colors.white,
                       size: 24,
                     ),
@@ -92,7 +149,14 @@ class _BookingConfirmationScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Limpieza General',
+                          widget
+                                      .professional
+                                      .providerProfile
+                                      ?.services
+                                      .isNotEmpty ==
+                                  true
+                              ? widget.professional.providerProfile!.services[0]
+                              : 'Servicio Profesional',
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -101,7 +165,7 @@ class _BookingConfirmationScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Duración estimada: 3 horas',
+                          'Con ${widget.professional.displayName}',
                           style: GoogleFonts.inter(
                             color: Colors.grey[500],
                             fontSize: 13,
@@ -117,72 +181,49 @@ class _BookingConfirmationScreenState
 
             _buildSectionHeader('Fecha del servicio'),
             const SizedBox(height: 16),
-            // Mock Calendar Header
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Icon(Icons.chevron_left, color: Colors.black54),
-                      Text(
-                        'Noviembre 2024',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black,
+            InkWell(
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate: selectedDate,
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 90)),
+                  builder: (context, child) {
+                    return Theme(
+                      data: Theme.of(context).copyWith(
+                        colorScheme: const ColorScheme.light(
+                          primary: AppColors.primary,
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: Colors.black54),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: ['L', 'M', 'M', 'J', 'V', 'S', 'D']
-                        .map(
-                          (d) => Text(
-                            d,
-                            style: GoogleFonts.inter(
-                              color: Colors.grey[400],
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [1, 2, 3, 4, 5, 6, 7].map((d) {
-                      bool isSelected = d == 3;
-                      return Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          d.toString(),
-                          style: GoogleFonts.inter(
-                            color: isSelected ? Colors.white : Colors.black,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                      child: child!,
+                    );
+                  },
+                );
+                if (date != null) setState(() => selectedDate = date);
+              },
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.grey[200]!),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_today, color: AppColors.primary),
+                    const SizedBox(width: 16),
+                    Text(
+                      DateFormat(
+                        'EEEE, d MMMM yyyy',
+                        'es',
+                      ).format(selectedDate),
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 32),
@@ -191,9 +232,9 @@ class _BookingConfirmationScreenState
             const SizedBox(height: 16),
             Row(
               children: [
-                _buildTimeSlot('Mañana', true),
+                _buildTimeSlot('Mañana', selectedTime == 'Mañana'),
                 const SizedBox(width: 12),
-                _buildTimeSlot('Tarde', false),
+                _buildTimeSlot('Tarde', selectedTime == 'Tarde'),
               ],
             ),
             const SizedBox(height: 32),
@@ -201,37 +242,49 @@ class _BookingConfirmationScreenState
             _buildSectionHeader('Ubicación del servicio'),
             const SizedBox(height: 16),
             Container(
-              height: 160,
+              height: 200,
               width: double.infinity,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 color: Colors.grey[100],
                 border: Border.all(color: Colors.grey[200]!),
-                image: const DecorationImage(
-                  image: NetworkImage(
-                    'https://via.placeholder.com/400x200?text=Mapa+Ubicacion',
-                  ),
-                  fit: BoxFit.cover,
-                ),
               ),
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                      ),
-                    ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: selectedLocation,
+                    initialZoom: 15.0,
+                    onTap: (tapPosition, point) {
+                      setState(() => selectedLocation = point);
+                      _updateAddress(point);
+                    },
                   ),
-                  child: const Icon(
-                    Icons.location_on,
-                    color: AppColors.primary,
-                    size: 30,
-                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://api.mapbox.com/styles/v1/mapbox/streets-v11/tiles/{z}/{x}/{y}?access_token={accessToken}',
+                      additionalOptions: const {
+                        'accessToken':
+                            'pk.eyJ1IjoiamFzaDE4MDkiLCJhIjoiY21rbXA2dWF4MGk4ZDNqb2k5Mzk5ZGFjcCJ9.RhHlvtAkWKvrd9nN4yddGg',
+                      },
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: selectedLocation,
+                          width: 80,
+                          height: 80,
+                          child: const Icon(
+                            Icons.location_on,
+                            color: AppColors.primary,
+                            size: 40,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -243,7 +296,7 @@ class _BookingConfirmationScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Casa Principal',
+                        'Dirección Seleccionada',
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
@@ -251,27 +304,46 @@ class _BookingConfirmationScreenState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Calle Mayor 12, 4B, Madrid',
+                        _address,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          color: Colors.grey[500],
+                          color: Colors.grey[600],
                           fontSize: 13,
                         ),
                       ),
                     ],
                   ),
                 ),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'Cambiar',
-                    style: GoogleFonts.inter(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
               ],
             ),
+            const SizedBox(height: 32),
+            _buildSectionHeader('¿Qué necesitas?'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _descriptionController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText:
+                    'Describe brevemente lo que necesitas que el profesional haga...',
+                hintStyle: GoogleFonts.inter(
+                  color: Colors.grey[400],
+                  fontSize: 14,
+                ),
+                filled: true,
+                fillColor: Colors.grey[50],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: Colors.grey[200]!),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: Colors.grey[200]!),
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            _buildPhotoSection(),
             const SizedBox(height: 32),
 
             // Price Breakdown
@@ -284,21 +356,21 @@ class _BookingConfirmationScreenState
               child: Column(
                 children: [
                   _buildPriceRow(
-                    'Subtotal (3h)',
-                    '\$${(hourlyRate * 3).toStringAsFixed(2)}',
+                    'Subtotal',
+                    'RD\$ ${hourlyRate.toStringAsFixed(0)}',
                   ),
                   const SizedBox(height: 12),
                   _buildPriceRow(
                     'Gastos de gestión',
-                    '\$${fees.toStringAsFixed(2)}',
+                    'RD\$ ${fees.toStringAsFixed(0)}',
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Divider(),
                   ),
                   _buildPriceRow(
-                    'Total',
-                    '\$${total.toStringAsFixed(2)}',
+                    'Total Estimado',
+                    'RD\$ ${total.toStringAsFixed(0)}',
                     isTotal: true,
                   ),
                 ],
@@ -310,36 +382,78 @@ class _BookingConfirmationScreenState
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () async {
-                  // Logic to create real booking in Firestore
-                  final user = ref.read(currentUserProvider).value;
-                  if (user == null) return;
+                  setState(() => _isUploading = true);
 
-                  final booking = Booking(
-                    id: DateTime.now().millisecondsSinceEpoch.toString(),
-                    customerId: user.uid,
-                    customerName: user.displayName,
-                    providerId: widget.professional.uid,
-                    providerName: widget.professional.displayName,
-                    serviceType: ServiceType.cleaning,
-                    serviceName: 'Limpieza General',
-                    scheduledDate: selectedDate,
-                    scheduledTime: selectedTime,
-                    location: const GeoPoint(
-                      40.4168,
-                      -3.7038,
-                    ), // Madrid mock coords
-                    address: 'Calle Mayor 12, 4B, Madrid',
-                    status: BookingStatus.pending,
-                    estimatedPrice: total,
-                    createdAt: DateTime.now(),
-                  );
+                  try {
+                    final user = ref.read(currentUserProvider).value;
+                    if (user == null) return;
 
-                  await ref
-                      .read(bookingRepositoryProvider)
-                      .createBooking(booking);
+                    String? photoUrl;
+                    final bookingId = DateTime.now().millisecondsSinceEpoch
+                        .toString();
 
-                  if (context.mounted) {
-                    context.go('/');
+                    if (_beforePhoto != null) {
+                      photoUrl = await ref
+                          .read(bookingRepositoryProvider)
+                          .uploadBeforePhoto(bookingId, _beforePhoto!);
+                    }
+
+                    final booking = Booking(
+                      id: bookingId,
+                      customerId: user.uid,
+                      customerName: user.displayName,
+                      customerPhoto: user.photoUrl,
+                      providerId: widget.professional.uid,
+                      providerName: widget.professional.displayName,
+                      providerPhoto: widget.professional.photoUrl,
+                      serviceType:
+                          widget
+                                  .professional
+                                  .providerProfile
+                                  ?.services
+                                  .isNotEmpty ==
+                              true
+                          ? ServiceType
+                                .cleaning // Defaulting but could be dynamic
+                          : ServiceType.cleaning,
+                      serviceName:
+                          widget
+                                  .professional
+                                  .providerProfile
+                                  ?.services
+                                  .isNotEmpty ==
+                              true
+                          ? widget.professional.providerProfile!.services[0]
+                          : 'Servicio Profesional',
+                      scheduledDate: selectedDate,
+                      scheduledTime: selectedTime,
+                      customerDescription: _descriptionController.text,
+                      beforePhotoUrl: photoUrl,
+                      location: GeoPoint(
+                        selectedLocation.latitude,
+                        selectedLocation.longitude,
+                      ),
+                      address: _address,
+                      status: BookingStatus.pending,
+                      estimatedPrice: total,
+                      createdAt: DateTime.now(),
+                    );
+
+                    await ref
+                        .read(bookingRepositoryProvider)
+                        .createBooking(booking);
+
+                    if (context.mounted) {
+                      context.go('/');
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error al solicitar: $e')),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isUploading = false);
                   }
                 },
                 style: ElevatedButton.styleFrom(
@@ -351,19 +465,137 @@ class _BookingConfirmationScreenState
                   ),
                   elevation: 0,
                 ),
-                child: Text(
-                  'Confirmar y Pagar',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
+                child: _isUploading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        'Solicitar Servicio',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 32),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPhotoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Foto del problema (Opcional)'),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          height: 160,
+          decoration: BoxDecoration(
+            color: Colors.grey[50],
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: _beforePhoto != null
+              ? Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.file(
+                        _beforePhoto!,
+                        width: double.infinity,
+                        height: 160,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _beforePhoto = null),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: _takePhoto,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.camera_alt_rounded,
+                              color: AppColors.primary,
+                              size: 32,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tomar Foto',
+                              style: GoogleFonts.inter(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    VerticalDivider(
+                      indent: 40,
+                      endIndent: 40,
+                      color: Colors.grey[300],
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickPhoto,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.photo_library_rounded,
+                              color: AppColors.primary,
+                              size: 32,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Galería',
+                              style: GoogleFonts.inter(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 
@@ -380,21 +612,25 @@ class _BookingConfirmationScreenState
 
   Widget _buildTimeSlot(String label, bool isSelected) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.white,
-          border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.grey[200]!,
+      child: InkWell(
+        onTap: () => setState(() => selectedTime = label),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : Colors.white,
+            border: Border.all(
+              color: isSelected ? AppColors.primary : Colors.grey[200]!,
+            ),
+            borderRadius: BorderRadius.circular(16),
           ),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.inter(
-            color: isSelected ? Colors.white : Colors.black87,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: isSelected ? Colors.white : Colors.black87,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            ),
           ),
         ),
       ),
